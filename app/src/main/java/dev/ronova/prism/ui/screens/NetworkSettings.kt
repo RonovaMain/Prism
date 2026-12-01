@@ -4,7 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +54,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronova.prism.R
 import dev.ronova.prism.data.Aspect
@@ -58,7 +69,7 @@ import dev.ronova.prism.data.HwMode
 import dev.ronova.prism.data.Keys
 import dev.ronova.prism.data.PlayerOrientation
 import dev.ronova.prism.data.GlassMode
-import dev.ronova.prism.data.ThemeMode
+import dev.ronova.prism.data.AppTheme
 import dev.ronova.prism.ui.PrismViewModel
 import dev.ronova.prism.ui.glass.GlassChip
 import dev.ronova.prism.ui.glass.GlassSurface
@@ -67,9 +78,13 @@ import dev.ronova.prism.ui.glass.GlassTextField
 import dev.ronova.prism.ui.glass.PrismLogo
 import dev.ronova.prism.ui.glass.glassClick
 import dev.ronova.prism.ui.theme.LocalGlass
+import dev.ronova.prism.ui.theme.AshTokens
+import dev.ronova.prism.ui.theme.CreamTokens
+import dev.ronova.prism.ui.theme.cr
 import dev.ronova.prism.ui.theme.prismBrush
+import dev.ronova.prism.ui.theme.tokensFor
 
-private const val AUTHOR_NAME = "RonovaDev"
+private const val AUTHOR_NAME = "Ronova"
 private const val GITHUB_USER = "RonovaMain"
 private const val GITHUB_URL = "https://github.com/RonovaMain"
 private const val BOOSTY_URL = "https://boosty.to/ronovamain/donate"
@@ -78,7 +93,7 @@ private const val BOOSTY_URL = "https://boosty.to/ronovamain/donate"
 private fun ScreenTitle(text: String) {
     val g = LocalGlass.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PrismLogo(40.dp)
+        if (g.brand) PrismLogo(40.dp)
         Text(text, style = MaterialTheme.typography.headlineMedium, color = g.text)
     }
 }
@@ -102,7 +117,7 @@ internal fun NetworkTab(vm: PrismViewModel) {
     ) {
         item { ScreenTitle(stringResource(R.string.tab_network)) }
         item {
-            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), elevation = 8.dp) {
+            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(g.cr(32, 20)), elevation = 8.dp) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(stringResource(R.string.open_url), style = MaterialTheme.typography.titleLarge, color = g.text)
                     GlassTextField(
@@ -133,7 +148,7 @@ internal fun NetworkTab(vm: PrismViewModel) {
                 Modifier.fillMaxWidth().glassClick {
                     picker.launch(arrayOf("video/*", "application/x-matroska", "application/octet-stream"))
                 },
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(g.cr(28, 16)),
                 elevation = 5.dp,
             ) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +168,7 @@ internal fun NetworkTab(vm: PrismViewModel) {
             items(settings.recentUrls, key = { "u:$it" }) { u ->
                 GlassSurface(
                     Modifier.fillMaxWidth().glassClick { vm.playUrl(u) },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(g.cr(24, 14)),
                     elevation = 3.dp,
                 ) {
                     Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -183,6 +198,69 @@ internal fun NetworkTab(vm: PrismViewModel) {
 
 // ---------------------------------------------------------------------- настройки
 
+/** Образец темы для выбора: фон, карточка и точка акцента. */
+@Composable
+private fun ThemeSwatch(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val g = LocalGlass.current
+    val tokens = if (theme == AppTheme.SYSTEM) AshTokens else tokensFor(theme, true)
+    val name = stringResource(
+        when (theme) {
+            AppTheme.DEFAULT -> R.string.theme_default
+            AppTheme.CREAM -> R.string.theme_cream
+            AppTheme.AMOLED -> R.string.theme_amoled
+            AppTheme.OCEAN -> R.string.theme_ocean
+            AppTheme.FOREST -> R.string.theme_forest
+            AppTheme.LAVENDER -> R.string.theme_lavender
+            AppTheme.ROSE -> R.string.theme_rose
+            AppTheme.PRISM -> R.string.theme_prism
+            AppTheme.PRISM_LIGHT -> R.string.theme_prism_light
+            AppTheme.SYSTEM -> R.string.theme_system
+        }
+    )
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.widthIn(min = 76.dp, max = 76.dp).glassClick(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(width = 76.dp, height = 60.dp)
+                .clip(shape)
+                .border(if (selected) 2.dp else 1.dp, if (selected) g.accent else g.text.copy(alpha = 0.18f), shape)
+        ) {
+            Canvas(Modifier.size(width = 76.dp, height = 60.dp)) {
+                val w = size.width
+                val h = size.height
+                fun half(t: dev.ronova.prism.ui.theme.GlassTokens) {
+                    drawRect(t.background)
+                    if (theme == AppTheme.PRISM || theme == AppTheme.PRISM_LIGHT) {
+                        drawRect(prismBrush(), alpha = if (t.dark) 0.55f else 0.35f)
+                    }
+                    drawCircle(t.accent, radius = h * 0.11f, center = Offset(w * 0.2f, h * 0.24f))
+                    val card = if (t.flat) t.surface else Color.White.copy(alpha = if (t.dark) 0.16f else 0.7f)
+                    drawRoundRect(card, Offset(w * 0.1f, h * 0.48f), Size(w * 0.8f, h * 0.38f), CornerRadius(h * 0.1f))
+                    drawRoundRect(t.accent, Offset(w * 0.18f, h * 0.60f), Size(w * 0.34f, h * 0.07f), CornerRadius(h * 0.035f))
+                }
+                if (theme == AppTheme.SYSTEM) {
+                    clipRect(right = w / 2f) { half(AshTokens) }
+                    clipRect(left = w / 2f) { half(CreamTokens) }
+                } else {
+                    half(tokens)
+                }
+            }
+        }
+        Text(
+            name,
+            color = if (selected) g.text else g.textDim,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     val g = LocalGlass.current
@@ -193,7 +271,7 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 8.dp),
         )
-        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), elevation = 6.dp, provideBackdrop = true) {
+        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(g.cr(30, 20)), elevation = 6.dp, provideBackdrop = true) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 content()
             }
@@ -253,10 +331,14 @@ internal fun SettingsTab(vm: PrismViewModel) {
 
         item {
             SettingsSection(stringResource(R.string.set_appearance)) {
-                ChipGroup(stringResource(R.string.set_theme)) {
-                    GlassChip(stringResource(R.string.theme_dark), s.themeMode == ThemeMode.DARK, { vm.setPref(Keys.THEME, ThemeMode.DARK.name) })
-                    GlassChip(stringResource(R.string.theme_light), s.themeMode == ThemeMode.LIGHT, { vm.setPref(Keys.THEME, ThemeMode.LIGHT.name) })
-                    GlassChip(stringResource(R.string.theme_system), s.themeMode == ThemeMode.SYSTEM, { vm.setPref(Keys.THEME, ThemeMode.SYSTEM.name) })
+                Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.set_theme), color = g.text, style = MaterialTheme.typography.bodyLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (t in AppTheme.values()) {
+                            ThemeSwatch(t, s.theme == t) { vm.setPref(Keys.THEME, t.name) }
+                        }
+                    }
+                    Text(stringResource(R.string.set_theme_sub), color = g.textDim, style = MaterialTheme.typography.bodySmall)
                 }
                 ChipGroup(stringResource(R.string.set_glass_mode)) {
                     GlassChip(stringResource(R.string.glass_off), s.glassMode == GlassMode.OFF, { vm.setPref(Keys.GLASS_MODE, GlassMode.OFF.name) })
@@ -344,11 +426,14 @@ internal fun SettingsTab(vm: PrismViewModel) {
         item {
             SettingsSection(stringResource(R.string.set_about)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PrismLogo(96.dp)
+                    PrismLogo(if (g.flat) 64.dp else 96.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Prism",
-                        style = MaterialTheme.typography.headlineMedium.merge(androidx.compose.ui.text.TextStyle(brush = prismBrush())),
+                        style = MaterialTheme.typography.headlineMedium.merge(
+                            if (g.brand) androidx.compose.ui.text.TextStyle(brush = prismBrush())
+                            else androidx.compose.ui.text.TextStyle(color = g.text)
+                        ),
                     )
                     if (version.isNotEmpty()) {
                         Text("v$version", color = g.textDim, style = MaterialTheme.typography.bodyMedium)

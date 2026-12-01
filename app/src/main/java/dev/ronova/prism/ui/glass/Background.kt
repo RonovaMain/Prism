@@ -76,7 +76,7 @@ fun PrismBackground(
     val liquid = LocalGlassMode.current != GlassMode.OFF // в режиме «Выкл» двойная отрисовка фона не нужна
 
     // Одна и та же структура и при animate = true, и при false: содержимое не пересоздаётся при смене режима.
-    val transition = if (animate) rememberInfiniteTransition(label = "bg") else null
+    val transition = if (animate && g.brand) rememberInfiniteTransition(label = "bg") else null
     val a = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -97,7 +97,8 @@ fun PrismBackground(
                     .matchParentSize()
                     .then(if (liquid) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(g.background)
-                    .drawBehind { drawOrbs(g, a?.value ?: 0.3f, b?.value ?: 0.4f) },
+                    // цветные пятна только в фирменных темах; в минималистичных фон сплошной
+                    .then(if (g.brand) Modifier.drawBehind { drawOrbs(g, a?.value ?: 0.3f, b?.value ?: 0.4f) } else Modifier),
             )
             content()
         }
@@ -126,9 +127,10 @@ fun roundedTrianglePath(p1: Offset, p2: Offset, p3: Offset, r: Float): Path {
     return path
 }
 
-/** Логотип Prism: стеклянная призма в форме Play с переливом. */
+/** Логотип Prism: призма в форме Play. С переливом в фирменных темах, одним цветом в минималистичных. */
 @Composable
 fun PrismLogo(size: Dp, modifier: Modifier = Modifier) {
+    val g = LocalGlass.current
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
@@ -138,6 +140,11 @@ fun PrismLogo(size: Dp, modifier: Modifier = Modifier) {
         val c = Offset(w * 0.86f, h * 0.50f)
         val m = Offset(w * 0.30f, h * 0.50f)
         val tri = roundedTrianglePath(a, b, c, w * 0.10f)
+        if (g.flat) {
+            // минималистичная тема: один цвет, без граней и перелива
+            drawPath(tri, g.accent)
+            return@Canvas
+        }
         clipPath(tri) {
             drawRect(
                 brush = Brush.linearGradient(
@@ -174,13 +181,20 @@ fun PrismLogo(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Папка в фирменном стиле: стеклянная, с переливом призмы. */
+/** Папка: в фирменных темах стеклянная, с переливом призмы; в минималистичных — один цвет. */
 @Composable
 fun PrismFolderIcon(size: Dp, modifier: Modifier = Modifier) {
+    val g = LocalGlass.current
     Canvas(modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
         val r = w * 0.14f
+        if (g.flat) {
+            // минималистичная тема: монолитная папка цвета акцента
+            drawRoundRect(g.accent, Offset(w * 0.08f, h * 0.16f), Size(w * 0.42f, h * 0.30f), CornerRadius(r, r))
+            drawRoundRect(g.accent, Offset(w * 0.08f, h * 0.28f), Size(w * 0.84f, h * 0.58f), CornerRadius(r, r))
+            return@Canvas
+        }
         val back = Brush.linearGradient(
             colors = listOf(PrismCyan, PrismViolet, PrismPink),
             start = Offset(0f, 0f),

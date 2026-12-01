@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ronova.prism.ui.PrismRoot
 import dev.ronova.prism.ui.PrismViewModel
-import dev.ronova.prism.ui.theme.resolveDark
+import dev.ronova.prism.ui.theme.resolveTokens
 
 class MainActivity : ComponentActivity() {
 
@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent, coldStart = true)
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
-            val dark = resolveDark(settings.themeMode)
+            val dark = resolveTokens(settings.theme).dark
             DisposableEffect(dark) {
                 val style = if (dark) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 this@MainActivity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose { }
             }
-            PrismRoot(vm = vm, dark = dark, onFinish = { finishAndRemoveTask() })
+            PrismRoot(vm = vm, onFinish = { finishAndRemoveTask() })
         }
     }
 

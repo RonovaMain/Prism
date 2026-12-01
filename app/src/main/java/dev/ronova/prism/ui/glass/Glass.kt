@@ -76,6 +76,7 @@ import dev.ronova.prism.ui.liquid.LiquidSlider
 import dev.ronova.prism.ui.liquid.LiquidToggle
 import dev.ronova.prism.ui.theme.GlassTokens
 import dev.ronova.prism.ui.theme.LocalGlass
+import dev.ronova.prism.ui.theme.cr
 
 /**
  * Весь интерфейс Prism собран на библиотеке «жидкого стекла» Backdrop (Kyant0/AndroidLiquidGlass):
@@ -309,6 +310,19 @@ private fun LiquidGlassChip(
 /** Маленькая «капсула» поверх изображений: длительность, качество. */
 @Composable
 fun GlassTag(text: String, modifier: Modifier = Modifier) {
+    if (LocalGlass.current.flat) {
+        // минимализм: просто тёмная капсула, читаемая на любом кадре и в любой теме
+        Box(modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.62f))) {
+            Text(
+                text,
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        return
+    }
     // бирка лежит поверх превью, а не поверх фона приложения — преломлять ей нечего
     CompositionLocalProvider(LocalBackdrop provides emptyBackdrop()) {
         GlassSurface(
@@ -403,7 +417,7 @@ fun GlassTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val g = LocalGlass.current
-    GlassSurface(modifier, shape = RoundedCornerShape(26.dp), elevation = 4.dp, refraction = false) {
+    GlassSurface(modifier, shape = RoundedCornerShape(g.cr(26, 16)), elevation = 4.dp, refraction = false) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -456,7 +470,7 @@ fun GlassDropdown(
         CompositionLocalProvider(LocalBackdrop provides emptyBackdrop()) {
             GlassSurface(
                 modifier = modifier.width(240.dp),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(g.cr(26, 18)),
                 strength = 1.3f,
                 elevation = 20.dp,
                 base = g.menuBase,
@@ -479,7 +493,7 @@ fun GlassMenuItem(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(g.cr(18, 12)))
             .background(if (selected) g.accent.copy(alpha = 0.25f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),

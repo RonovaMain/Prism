@@ -2,7 +2,11 @@ package dev.ronova.prism.data
 
 import android.net.Uri
 
-enum class ThemeMode { SYSTEM, DARK, LIGHT }
+/**
+ * Тема оформления. По умолчанию — минималистичная тёмная (пепельный фон, коралловый акцент).
+ * PRISM / PRISM_LIGHT — фирменные темы: перелив призмы, дрейфующий фон и Liquid Glass.
+ */
+enum class AppTheme { DEFAULT, CREAM, AMOLED, OCEAN, FOREST, LAVENDER, ROSE, PRISM, PRISM_LIGHT, SYSTEM }
 
 /** Аппаратное декодирование: авто / выключено / принудительно. */
 enum class HwMode { AUTO, OFF, FORCE }

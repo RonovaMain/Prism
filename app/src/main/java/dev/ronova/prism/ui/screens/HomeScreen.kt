@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,6 +103,7 @@ import dev.ronova.prism.ui.theme.LocalGlass
 import dev.ronova.prism.ui.theme.PrismCyan
 import dev.ronova.prism.ui.theme.PrismPink
 import dev.ronova.prism.ui.theme.PrismViolet
+import dev.ronova.prism.ui.theme.cr
 import dev.ronova.prism.ui.theme.prismBrush
 import dev.ronova.prism.ui.videoPermission
 
@@ -207,7 +209,7 @@ private fun PermissionPane(vm: PrismViewModel) {
         if (uri != null) vm.playUri(uri)
     }
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(36.dp), elevation = 14.dp) {
+        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(g.cr(36, 24)), elevation = 14.dp) {
             Column(
                 Modifier.padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -284,13 +286,13 @@ private fun VideoCollection(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (onBack != null) {
                         GlassButton(Icons.AutoMirrored.Rounded.ArrowBack, onBack, size = 44.dp, iconSize = 22.dp)
-                    } else {
+                    } else if (g.brand) {
                         PrismLogo(40.dp)
                     }
                     Text(
                         title ?: "Prism",
                         style = MaterialTheme.typography.headlineMedium.merge(
-                            if (title == null) TextStyle(brush = prismBrush()) else TextStyle(color = g.text)
+                            if (title == null && g.brand) TextStyle(brush = prismBrush()) else TextStyle(color = g.text)
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -428,15 +430,23 @@ private fun Thumbnail(item: VideoItem, modifier: Modifier, resumeMs: Long?, corn
     Box(
         modifier
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(PrismViolet.copy(alpha = 0.35f), PrismPink.copy(alpha = 0.25f), PrismCyan.copy(alpha = 0.3f))
-                )
-            )
-            .border(1.dp, g.rimDim.copy(alpha = 0.5f), shape),
+            .then(
+                if (g.flat) {
+                    // минимализм: сплошная подложка, пока грузится кадр
+                    Modifier.background(g.surfaceHigh)
+                } else {
+                    Modifier
+                        .background(
+                            Brush.linearGradient(
+                                listOf(PrismViolet.copy(alpha = 0.35f), PrismPink.copy(alpha = 0.25f), PrismCyan.copy(alpha = 0.3f))
+                            )
+                        )
+                        .border(1.dp, g.rimDim.copy(alpha = 0.5f), shape)
+                }
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        PrismLogo(30.dp, Modifier.align(Alignment.Center))
+        PrismLogo(30.dp, Modifier.align(Alignment.Center).alpha(if (g.flat) 0.35f else 1f))
         AsyncImage(
             model = ImageRequest.Builder(ctx)
                 .data(item.uri)
@@ -447,11 +457,13 @@ private fun Thumbnail(item: VideoItem, modifier: Modifier, resumeMs: Long?, corn
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)), startY = 120f))
-        )
+        if (!g.flat) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)), startY = 120f))
+            )
+        }
         GlassTag(formatDuration(item.durationMs), Modifier.align(Alignment.BottomEnd).padding(8.dp))
         qualityLabel(item.height)?.let { GlassTag(it, Modifier.align(Alignment.TopStart).padding(8.dp)) }
         if (resumeMs != null && item.durationMs > 0) {
@@ -461,7 +473,7 @@ private fun Thumbnail(item: VideoItem, modifier: Modifier, resumeMs: Long?, corn
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(f)
                     .height(3.dp)
-                    .background(prismBrush())
+                    .background(if (g.brand) prismBrush() else Brush.linearGradient(listOf(g.accent, g.accent)))
             )
         }
     }
@@ -471,7 +483,7 @@ private fun Thumbnail(item: VideoItem, modifier: Modifier, resumeMs: Long?, corn
 private fun VideoCard(item: VideoItem, resumeMs: Long?, showText: Boolean, onClick: () -> Unit) {
     val g = LocalGlass.current
     Column(Modifier.glassClick(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Thumbnail(item, Modifier.fillMaxWidth().aspectRatio(16f / 9f), resumeMs, 22)
+        Thumbnail(item, Modifier.fillMaxWidth().aspectRatio(16f / 9f), resumeMs, if (g.flat) 14 else 22)
         if (showText) {
             Column(Modifier.padding(horizontal = 4.dp)) {
                 Text(
@@ -497,12 +509,12 @@ private fun VideoRow(item: VideoItem, resumeMs: Long?, onClick: () -> Unit) {
     val g = LocalGlass.current
     GlassSurface(
         Modifier.fillMaxWidth().glassClick(onClick = onClick),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(g.cr(26, 16)),
         elevation = 4.dp,
         refraction = false,
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(item, Modifier.width(132.dp).aspectRatio(16f / 9f), resumeMs, 16)
+            Thumbnail(item, Modifier.width(132.dp).aspectRatio(16f / 9f), resumeMs, if (g.flat) 10 else 16)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -567,7 +579,7 @@ private fun FoldersTab(vm: PrismViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                PrismLogo(40.dp)
+                if (g.brand) PrismLogo(40.dp)
                 Text(
                     stringResource(R.string.tab_folders),
                     style = MaterialTheme.typography.headlineMedium,
@@ -578,7 +590,7 @@ private fun FoldersTab(vm: PrismViewModel) {
         items(groups, key = { it.first }) { (id, name, list) ->
             GlassSurface(
                 Modifier.fillMaxWidth().glassClick { vm.openFolderId = id },
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(g.cr(28, 16)),
                 elevation = 5.dp,
                 refraction = false,
             ) {

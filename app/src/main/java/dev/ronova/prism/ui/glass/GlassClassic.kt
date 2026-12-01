@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -132,9 +133,30 @@ internal fun Modifier.glassShadow(shape: Shape, elevation: Dp, color: Color): Mo
 }
 
 
+/** Плоская поверхность минималистичных тем: сплошная заливка и тонкая обводка, без теней, бликов и перелива. */
+@Composable
+internal fun FlatSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape,
+    fill: Color,
+    tint: Color = Color.Transparent,
+    bordered: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val g = LocalGlass.current
+    Box(
+        modifier
+            .clip(shape)
+            .background(fill)
+            .background(tint)
+            .then(if (bordered) Modifier.border(1.dp, g.outline, shape) else Modifier),
+        content = content,
+    )
+}
+
 /**
  * Основа дизайна — «жидкое стекло»: полупрозрачная заливка, мягкий блик в верхнем углу,
- * светящаяся кромка и лёгкая цветная тень.
+ * светящаяся кромка и лёгкая цветная тень. В минималистичных темах — плоская карточка.
  */
 @Composable
 internal fun ClassicSurface(
@@ -147,6 +169,11 @@ internal fun ClassicSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val g = LocalGlass.current
+    if (g.flat) {
+        // меню (base задан) на ступень выше обычных карточек
+        FlatSurface(modifier, shape, if (base.alpha > 0f) g.surfaceHigh else g.surface, tint, true, content)
+        return
+    }
     val shadowsOn = LocalGlassShadows.current
     val rim = remember(g) {
         Brush.linearGradient(
@@ -203,6 +230,29 @@ internal fun ClassicButton(
     contentDescription: String? = null,
 ) {
     val g = LocalGlass.current
+    if (g.flat) {
+        // минимализм: значок без подложки, активная кнопка слегка подсвечена акцентом
+        Box(
+            modifier
+                .size(size)
+                .glassClick(enabled = enabled, onClick = onClick)
+                .clip(CircleShape)
+                .background(if (active) g.accent.copy(alpha = 0.16f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = when {
+                    !enabled -> g.textDim
+                    active -> g.accent
+                    else -> g.text
+                },
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        return
+    }
     ClassicSurface(
         modifier = modifier.size(size).glassClick(enabled = enabled, onClick = onClick),
         shape = CircleShape,
@@ -230,6 +280,27 @@ internal fun ClassicChip(
     dense: Boolean = false,
 ) {
     val g = LocalGlass.current
+    if (g.flat) {
+        val content = if (selected) g.onAccent else g.text
+        FlatSurface(
+            modifier = modifier.glassClick(onClick = onClick),
+            shape = RoundedCornerShape(50),
+            fill = if (selected) g.accent else g.surfaceHigh,
+            bordered = false,
+        ) {
+            Row(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = if (dense) 12.dp else 16.dp, vertical = if (dense) 6.dp else 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (icon != null) Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+                Text(text, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+        return
+    }
     ClassicSurface(
         modifier = modifier.glassClick(onClick = onClick),
         shape = RoundedCornerShape(50),
@@ -265,8 +336,8 @@ internal fun ClassicTabBar(
 ) {
     val g = LocalGlass.current
     ClassicSurface(
-        modifier = modifier.height(70.dp),
-        shape = RoundedCornerShape(35.dp),
+        modifier = modifier.height(if (g.flat) 64.dp else 70.dp),
+        shape = RoundedCornerShape(if (g.flat) 32.dp else 35.dp),
         strength = 1.15f,
         elevation = 16.dp,
         base = g.menuBase.scaleAlpha(0.55f),
@@ -283,17 +354,27 @@ internal fun ClassicTabBar(
                     .offset(x = x)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(29.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                PrismCyan.copy(alpha = 0.30f),
-                                PrismViolet.copy(alpha = 0.38f),
-                                PrismPink.copy(alpha = 0.30f),
-                            )
-                        )
+                    .clip(RoundedCornerShape(if (g.flat) 26.dp else 29.dp))
+                    .then(
+                        when {
+                            // минимализм: ровная подсветка цветом акцента
+                            g.flat -> Modifier.background(g.accent.copy(alpha = 0.16f))
+                            g.brand -> Modifier
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            PrismCyan.copy(alpha = 0.30f),
+                                            PrismViolet.copy(alpha = 0.38f),
+                                            PrismPink.copy(alpha = 0.30f),
+                                        )
+                                    )
+                                )
+                                .border(1.dp, Color.White.copy(alpha = if (g.dark) 0.35f else 0.8f), RoundedCornerShape(29.dp))
+                            else -> Modifier
+                                .background(g.accent.copy(alpha = 0.34f))
+                                .border(1.dp, Color.White.copy(alpha = if (g.dark) 0.35f else 0.8f), RoundedCornerShape(29.dp))
+                        }
                     )
-                    .border(1.dp, Color.White.copy(alpha = if (g.dark) 0.35f else 0.8f), RoundedCornerShape(29.dp))
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEachIndexed { i, item ->
@@ -308,12 +389,12 @@ internal fun ClassicTabBar(
                         Icon(
                             item.icon,
                             contentDescription = null,
-                            tint = if (i == selected) g.text else g.textDim,
+                            tint = if (i == selected) (if (g.flat) g.accent else g.text) else g.textDim,
                             modifier = Modifier.size(24.dp),
                         )
                         Text(
                             item.label,
-                            color = if (i == selected) g.text else g.textDim,
+                            color = if (i == selected) (if (g.flat) g.accent else g.text) else g.textDim,
                             fontSize = 11.sp,
                             fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
@@ -343,17 +424,32 @@ internal fun ClassicSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit,
             .height(32.dp)
             .glassClick { onCheckedChange(!checked) }
             .clip(trackShape)
-            .background(if (g.dark) Color.White.copy(alpha = 0.14f) else Color(0xFF15121F).copy(alpha = 0.12f))
             .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        PrismCyan.copy(alpha = 0.75f * on),
-                        PrismViolet.copy(alpha = 0.85f * on),
-                        PrismPink.copy(alpha = 0.75f * on),
-                    )
-                )
+                when {
+                    g.flat -> g.surfaceHigh
+                    g.dark -> Color.White.copy(alpha = 0.14f)
+                    else -> Color(0xFF15121F).copy(alpha = 0.12f)
+                }
             )
-            .border(1.dp, Color.White.copy(alpha = if (g.dark) 0.30f else 0.7f), trackShape),
+            .then(
+                if (g.brand) {
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                PrismCyan.copy(alpha = 0.75f * on),
+                                PrismViolet.copy(alpha = 0.85f * on),
+                                PrismPink.copy(alpha = 0.75f * on),
+                            )
+                        )
+                    )
+                } else {
+                    Modifier.background(g.accent.copy(alpha = on))
+                }
+            )
+            .then(
+                if (g.flat) Modifier.border(1.dp, g.outline.copy(alpha = 1f - on), trackShape)
+                else Modifier.border(1.dp, Color.White.copy(alpha = if (g.dark) 0.30f else 0.7f), trackShape)
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -361,10 +457,18 @@ internal fun ClassicSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit,
                 .padding(3.dp)
                 .offset(x = thumbX)
                 .size(26.dp)
-                .glassShadow(CircleShape, if (shadowsOn) 4.dp else 0.dp, g.shadow)
+                .then(if (g.flat) Modifier else Modifier.glassShadow(CircleShape, if (shadowsOn) 4.dp else 0.dp, g.shadow))
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE6E1FF))))
-                .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                .then(
+                    if (g.flat) {
+                        // сплошной бегунок: приглушённый в выключенном состоянии, белый во включённом
+                        Modifier.background(lerp(g.textDim, g.onAccent, on))
+                    } else {
+                        Modifier
+                            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE6E1FF))))
+                            .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                    }
+                )
         )
     }
 }
@@ -436,7 +540,7 @@ internal fun ClassicSeekBar(
             val px = size.width * f
             if (px > 0f) {
                 drawRoundRect(
-                    brush = Brush.horizontalGradient(listOf(PrismCyan, PrismViolet, PrismPink)),
+                    brush = if (g.brand) Brush.horizontalGradient(listOf(PrismCyan, PrismViolet, PrismPink)) else SolidColor(g.accent),
                     topLeft = Offset(0f, cy - r),
                     size = Size(px, trackH),
                     cornerRadius = CornerRadius(r, r),

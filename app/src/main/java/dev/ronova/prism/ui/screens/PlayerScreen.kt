@@ -218,7 +218,7 @@ fun PlayerScreen(vm: PrismViewModel, request: PlayRequest, onExit: () -> Unit) {
 
 @Composable
 private fun BoxScope.ErrorPane(onRetry: (() -> Unit)?, onExit: () -> Unit) {
-    val g = DarkGlass
+    val g = LocalGlass.current
     GlassSurface(
         Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 420.dp),
         shape = RoundedCornerShape(32.dp),
@@ -277,7 +277,7 @@ private fun PlayerContentInner(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val resumeMap by vm.resume.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val g = DarkGlass // поверх видео всегда тёмное стекло
+    val g = LocalGlass.current // поверх видео всегда тёмное стекло: его задаёт PrismRoot
 
     var index by remember { mutableIntStateOf(request.index.coerceIn(0, request.items.lastIndex)) }
     var retry by remember { mutableIntStateOf(0) }
@@ -935,7 +935,7 @@ private fun PlayerPanel(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val g = DarkGlass
+    val g = LocalGlass.current
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(160)),

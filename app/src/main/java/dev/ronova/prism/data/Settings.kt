@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "prism_settings")
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val theme: AppTheme = AppTheme.DEFAULT,
     val hwMode: HwMode = HwMode.AUTO,
     val rememberPosition: Boolean = true,
     val autoPlayNext: Boolean = true,
@@ -64,6 +64,13 @@ object Keys {
 private inline fun <reified E : Enum<E>> parseEnum(s: String?, default: E): E =
     runCatching { enumValueOf<E>(s ?: default.name) }.getOrDefault(default)
 
+/** Старые значения («DARK» / «LIGHT») переезжают на новые темы, остальное читается как есть. */
+private fun parseTheme(s: String?): AppTheme = when (s) {
+    null, "DARK" -> AppTheme.DEFAULT
+    "LIGHT" -> AppTheme.CREAM
+    else -> runCatching { enumValueOf<AppTheme>(s) }.getOrDefault(AppTheme.DEFAULT)
+}
+
 /** key -> (позиция в мс, время записи) */
 private fun parseResume(s: String?): LinkedHashMap<String, Pair<Long, Long>> {
     val map = LinkedHashMap<String, Pair<Long, Long>>()
@@ -85,7 +92,7 @@ class SettingsRepository(private val context: Context) {
         .catch { emit(emptyPreferences()) }
         .map { p ->
             AppSettings(
-                themeMode = parseEnum(p[Keys.THEME], ThemeMode.DARK),
+                theme = parseTheme(p[Keys.THEME]),
                 hwMode = parseEnum(p[Keys.HW], HwMode.AUTO),
                 rememberPosition = p[Keys.REMEMBER] ?: true,
                 autoPlayNext = p[Keys.AUTONEXT] ?: true,
